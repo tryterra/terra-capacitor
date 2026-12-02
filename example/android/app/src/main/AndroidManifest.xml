@@ -22,14 +22,31 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!--
+              Health Connect, Android 13 and lower: opened when the user taps the
+              privacy policy link on the Health Connect permission screen. A
+              production app should point this at a screen that shows its privacy
+              policy and explains how it uses health data.
+            -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
-             <meta-data
-                android:name="health_permissions"
-                android:resource="@array/health_permissions" />
-
         </activity>
+
+        <!--
+          Health Connect, Android 14 and higher: the same privacy policy entry
+          point. Without it, Health Connect does not show the permission screen.
+        -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity="com.example.plugin.MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <provider
             android:name="androidx.core.content.FileProvider"
