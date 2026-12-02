@@ -34,11 +34,17 @@ public class TerraPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    private Connections parseConnection(String connection) {
+    static Connections parseConnection(String connection) {
+        if (connection == null) {
+            return null;
+        }
         switch (connection) {
             case "SAMSUNG":
                 return Connections.SAMSUNG;
+            case "HEALTH_CONNECT":
+                return Connections.HEALTH_CONNECT;
             case "GOOGLE":
+                // Deprecated: Google Fit is shut down. Kept so existing integrations keep working.
                 return Connections.GOOGLE_FIT;
             case "FREESTYLE_LIBRE":
                 return Connections.FREESTYLE_LIBRE;
@@ -149,7 +155,7 @@ public class TerraPlugin extends Plugin {
             Objects.requireNonNull(this.getContext()),
             (terraManager, error) -> {
                 this.terra = terraManager;
-                res.put("success", true);
+                res.put("success", error == null);
                 if (error != null) {
                     res.put("error", error.getMessage());
                 }
@@ -194,9 +200,18 @@ public class TerraPlugin extends Plugin {
             e.printStackTrace();
             res.put("success", false);
             res.put("error", "Invalid customPermissions object. This must be a list");
+            call.resolve(res);
+            return;
         }
 
         String startIntent = call.getString("startIntent");
+
+        if (this.terra == null) {
+            res.put("success", false);
+            res.put("error", "Terra is not initialised. Call initTerra first");
+            call.resolve(res);
+            return;
+        }
 
         this.terra.initConnection(
             Objects.requireNonNull(parseConnection(connection)),

@@ -15,6 +15,7 @@ class TerraTests: XCTestCase {
         XCTAssertEqual(TerraMappings.connection("APPLE_HEALTH"), .APPLE_HEALTH)
         XCTAssertEqual(TerraMappings.connection("FREESTYLE_LIBRE"), .FREESTYLE_LIBRE)
         XCTAssertNil(TerraMappings.connection("GOOGLE"))
+        XCTAssertNil(TerraMappings.connection("HEALTH_CONNECT"))
         XCTAssertNil(TerraMappings.connection(nil))
     }
 
