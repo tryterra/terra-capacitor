@@ -2,6 +2,8 @@ import Foundation
 import TerraiOS
 
 enum TerraMappings {
+    static let notInitialisedMessage = "Terra is not initialised. Call initTerra first"
+
     static func connection(_ name: String?) -> Connections? {
         switch name {
         case "APPLE_HEALTH":

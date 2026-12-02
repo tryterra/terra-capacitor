@@ -68,7 +68,11 @@ public class TerraPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["success": false, "error": "Invalid Connection Type"])
             return
         }
-        terra?.initConnection(
+        guard let terra = terra else {
+            call.resolve(["success": false, "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        terra.initConnection(
             type: connection,
             token: token,
             customReadTypes: TerraMappings.customPermissions(customPermissions),
@@ -153,21 +157,33 @@ public class TerraPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["success": false, "error": "Invalid Connection Type"])
             return
         }
-        terra?.getAthlete(type: connection, toWebhook: toWebhook) { success, data, error in
+        guard let terra = terra else {
+            call.resolve(["success": false, "data": NSNull(), "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        terra.getAthlete(type: connection, toWebhook: toWebhook) { success, data, error in
             self.resolveData(call, success: success, data: data, error: error)
         }
     }
 
     @objc
     func readGlucoseData(_ call: CAPPluginCall) {
-        terra?.readGlucoseData { details in
+        guard let terra = terra else {
+            call.resolve(["success": false, "data": NSNull(), "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        terra.readGlucoseData { details in
             self.resolveSensor(call, details: details)
         }
     }
 
     @objc
     func activateSensor(_ call: CAPPluginCall) {
-        terra?.activateSensor { details in
+        guard let terra = terra else {
+            call.resolve(["success": false, "data": NSNull(), "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        terra.activateSensor { details in
             self.resolveSensor(call, details: details)
         }
     }
@@ -190,6 +206,7 @@ public class TerraPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         guard let terra = terra else {
+            call.resolve(["success": false, "data": NSNull(), "error": TerraMappings.notInitialisedMessage])
             return
         }
         request(terra, connection, startDate, endDate, toWebhook) { success, data, error in

@@ -1,6 +1,17 @@
 export interface TerraPlugin {
   echo(options: { value: string }): Promise<{ value: string }>;
   initTerra(options: { devId: string; referenceId: string | null }): Promise<SuccessMessage>;
+  /**
+   * Connect the user to a health data source and show its permission screen.
+   *
+   * `token` is a single-use SDK auth token that your backend generates with
+   * Terra's API. Never call that endpoint from the app: it needs your Terra
+   * API key.
+   *
+   * On Android, Health Connect connections request background-read access
+   * when `schedulerOn` is true. On iOS `schedulerOn` has no effect; call
+   * `Terra.setUpBackgroundDelivery()` from your AppDelegate instead.
+   */
   initConnection(options: {
     connection: Connections;
     token: string;
@@ -108,10 +119,35 @@ export enum Permissions {
 }
 
 export enum Connections {
+  /**
+   * Apple Health (HealthKit). iOS only.
+   */
   APPLE_HEALTH = 'APPLE_HEALTH',
+  /**
+   * FreeStyle Libre sensor over NFC.
+   */
   FREESTYLE_LIBRE = 'FREESTYLE_LIBRE',
+  /**
+   * Deprecated: use `HEALTH_CONNECT`. Legacy Google Fit connection, Android only.
+   *
+   * Google Fit has been shut down. On terra-android 1.x this connection
+   * already reads through Health Connect, but the user is registered with
+   * Terra under the legacy `GOOGLEFIT` provider. Use `HEALTH_CONNECT` for
+   * new integrations.
+   *
+   * @deprecated Use `HEALTH_CONNECT` instead.
+   */
   GOOGLE = 'GOOGLE',
+  /**
+   * Samsung Health. Android only.
+   */
   SAMSUNG = 'SAMSUNG',
+  /**
+   * Health Connect. Android only.
+   *
+   * Requires the Health Connect manifest setup described in the README.
+   */
+  HEALTH_CONNECT = 'HEALTH_CONNECT',
 }
 
 export type GetUserId = {
@@ -124,10 +160,15 @@ export type SuccessMessage = {
   error: string | null;
 };
 
-/* eslint-disable @typescript-eslint/ban-types */
-export type DataMessage = {
+export interface DataMessage {
   success: boolean;
-  data: Object;
-  error: string | null;
-};
-/* eslint-enable @typescript-eslint/ban-types */
+  /**
+   * The payload as a JSON-encoded string. Parse it with `JSON.parse`.
+   * Missing or null when the request failed.
+   */
+  data?: string | null;
+  /**
+   * Why the request failed. Missing when it succeeded.
+   */
+  error?: string | null;
+}
