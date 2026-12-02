@@ -163,8 +163,10 @@ curl --request POST \
   --header 'x-api-key: <YOUR-API-KEY>'
 ```
 
-Terra's API reference also lists this call under its newer path,
-`POST /auth/tokens`, with `/auth/generateAuthToken` kept as a supported alias.
+This is the call Terra's 1.x SDK guides use. Terra's API reference marks the
+`/auth/generateAuthToken` path as deprecated in favour of `POST /auth/tokens`,
+which does the same thing, and says the old path stays available. Both accept
+an optional `reference_id` query parameter that binds the token to your user.
 See [Authentication](https://docs.tryterra.co/reference/health-and-fitness-api/authentication).
 
 ### Connect and read
