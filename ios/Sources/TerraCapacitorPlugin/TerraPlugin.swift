@@ -62,16 +62,23 @@ public class TerraPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let schedulerOn = call.getBool("schedulerOn") ?? false
-        let customPermissions = call.getArray("customPermissions") as? [String] ?? []
+        guard let customPermissions = TerraMappings.customPermissions(raw: call.options["customPermissions"]) else {
+            call.resolve(["success": false, "error": TerraMappings.invalidCustomPermissionsMessage])
+            return
+        }
 
         guard let connection = TerraMappings.connection(call.getString("connection")) else {
             call.resolve(["success": false, "error": "Invalid Connection Type"])
             return
         }
-        terra?.initConnection(
+        guard let terra = terra else {
+            call.resolve(["success": false, "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        terra.initConnection(
             type: connection,
             token: token,
-            customReadTypes: TerraMappings.customPermissions(customPermissions),
+            customReadTypes: customPermissions,
             schedulerOn: schedulerOn
         ) { success, error in
             if let error = error {
@@ -84,11 +91,15 @@ public class TerraPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc
     func getUserId(_ call: CAPPluginCall) {
-        if let connection = TerraMappings.connection(call.getString("connection")) {
-            call.resolve(["success": true, "userId": terra?.getUserId(type: connection) as Any])
-        } else {
+        guard let connection = TerraMappings.connection(call.getString("connection")) else {
             call.resolve(["success": false, "error": "Invalid Connection Type"])
+            return
         }
+        guard let terra = terra else {
+            call.resolve(["success": false, "userId": NSNull(), "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        call.resolve(["success": true, "userId": terra.getUserId(type: connection) as Any])
     }
 
     // getters
@@ -153,21 +164,33 @@ public class TerraPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["success": false, "error": "Invalid Connection Type"])
             return
         }
-        terra?.getAthlete(type: connection, toWebhook: toWebhook) { success, data, error in
+        guard let terra = terra else {
+            call.resolve(["success": false, "data": NSNull(), "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        terra.getAthlete(type: connection, toWebhook: toWebhook) { success, data, error in
             self.resolveData(call, success: success, data: data, error: error)
         }
     }
 
     @objc
     func readGlucoseData(_ call: CAPPluginCall) {
-        terra?.readGlucoseData { details in
+        guard let terra = terra else {
+            call.resolve(["success": false, "data": NSNull(), "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        terra.readGlucoseData { details in
             self.resolveSensor(call, details: details)
         }
     }
 
     @objc
     func activateSensor(_ call: CAPPluginCall) {
-        terra?.activateSensor { details in
+        guard let terra = terra else {
+            call.resolve(["success": false, "data": NSNull(), "error": TerraMappings.notInitialisedMessage])
+            return
+        }
+        terra.activateSensor { details in
             self.resolveSensor(call, details: details)
         }
     }
@@ -190,6 +213,7 @@ public class TerraPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         guard let terra = terra else {
+            call.resolve(["success": false, "data": NSNull(), "error": TerraMappings.notInitialisedMessage])
             return
         }
         request(terra, connection, startDate, endDate, toWebhook) { success, data, error in

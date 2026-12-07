@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import TerraiOS
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,7 +8,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Registers Terra's HealthKit observers and background task so new
+        // Apple Health data reaches your webhook while the app is in the
+        // background. It must run here, at every launch, before the app
+        // finishes launching: iOS can relaunch the app in the background to
+        // deliver HealthKit updates, and the JavaScript layer is not loaded
+        // early enough to do this.
+        Terra.setUpBackgroundDelivery()
         return true
     }
 

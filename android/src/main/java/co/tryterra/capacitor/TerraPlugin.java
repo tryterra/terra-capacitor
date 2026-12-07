@@ -1,9 +1,9 @@
 package co.tryterra.capacitor;
 
+import co.tryterra.terra.TerraError;
 import co.tryterra.terra.TerraManager;
 import co.tryterra.terra.enums.Connections;
 import co.tryterra.terra.enums.CustomPermissions;
-import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -16,10 +16,14 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Objects;
 import kotlin.Unit;
-import org.json.JSONException;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 @CapacitorPlugin(name = "TerraCapacitor")
 public class TerraPlugin extends Plugin {
+
+    static final String NOT_INITIALISED_MESSAGE = "Terra is not initialised. Call initTerra first";
+    static final String INVALID_CUSTOM_PERMISSIONS_MESSAGE = "Invalid customPermissions object. This must be a list of strings";
 
     private Terra implementation = new Terra();
 
@@ -34,11 +38,17 @@ public class TerraPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    private Connections parseConnection(String connection) {
+    static Connections parseConnection(String connection) {
+        if (connection == null) {
+            return null;
+        }
         switch (connection) {
             case "SAMSUNG":
                 return Connections.SAMSUNG;
+            case "HEALTH_CONNECT":
+                return Connections.HEALTH_CONNECT;
             case "GOOGLE":
+                // Deprecated: Google Fit is shut down. Kept so existing integrations keep working.
                 return Connections.GOOGLE_FIT;
             case "FREESTYLE_LIBRE":
                 return Connections.FREESTYLE_LIBRE;
@@ -47,7 +57,7 @@ public class TerraPlugin extends Plugin {
         }
     }
 
-    private CustomPermissions parseCustomPermission(String customPermission) {
+    static CustomPermissions parseCustomPermission(String customPermission) {
         switch (customPermission) {
             case "WORKOUT_TYPES":
                 return CustomPermissions.WORKOUT_TYPE;
@@ -132,6 +142,52 @@ public class TerraPlugin extends Plugin {
         }
     }
 
+    /**
+     * Maps the raw customPermissions value to SDK permissions. Missing or null means no custom
+     * permissions. Unknown names are skipped. Returns null when the value is not a list of strings.
+     */
+    static HashSet<CustomPermissions> parseCustomPermissions(Object raw) {
+        HashSet<CustomPermissions> permissions = new HashSet<>();
+        if (raw == null || raw == JSONObject.NULL) {
+            return permissions;
+        }
+        if (!(raw instanceof JSONArray)) {
+            return null;
+        }
+        JSONArray names = (JSONArray) raw;
+        for (int i = 0; i < names.length(); i++) {
+            Object name = names.opt(i);
+            if (!(name instanceof String)) {
+                return null;
+            }
+            CustomPermissions permission = parseCustomPermission((String) name);
+            if (permission != null) {
+                permissions.add(permission);
+            }
+        }
+        return permissions;
+    }
+
+    static JSObject initTerraResult(TerraError error) {
+        JSObject res = new JSObject();
+        res.put("success", error == null);
+        if (error != null) {
+            res.put("error", error.getMessage());
+        }
+        return res;
+    }
+
+    /** Resolves the call with a not-initialised error and returns false when initTerra has not succeeded. */
+    private boolean requireTerra(PluginCall call, JSObject res) {
+        if (this.terra != null) {
+            return true;
+        }
+        res.put("success", false);
+        res.put("error", NOT_INITIALISED_MESSAGE);
+        call.resolve(res);
+        return false;
+    }
+
     @PluginMethod
     public void initTerra(PluginCall call) {
         String devId = call.getString("devId");
@@ -149,11 +205,7 @@ public class TerraPlugin extends Plugin {
             Objects.requireNonNull(this.getContext()),
             (terraManager, error) -> {
                 this.terra = terraManager;
-                res.put("success", true);
-                if (error != null) {
-                    res.put("error", error.getMessage());
-                }
-                call.resolve(res);
+                call.resolve(initTerraResult(error));
                 return Unit.INSTANCE;
             }
         );
@@ -180,23 +232,19 @@ public class TerraPlugin extends Plugin {
         }
 
         boolean schedulerOn = Boolean.TRUE.equals(call.getBoolean("schedulerOn"));
-        JSArray customPermissions = call.getArray("customPermissions", new JSArray());
-
-        HashSet<CustomPermissions> cPermissions = new HashSet<>();
-        try {
-            for (Object customPermission : customPermissions.toList()) {
-                if (parseCustomPermission((String) customPermission) == null) {
-                    continue;
-                }
-                cPermissions.add(parseCustomPermission((String) customPermission));
-            }
-        } catch (JSONException e) {
-            e.printStackTrace();
+        HashSet<CustomPermissions> cPermissions = parseCustomPermissions(call.getData().opt("customPermissions"));
+        if (cPermissions == null) {
             res.put("success", false);
-            res.put("error", "Invalid customPermissions object. This must be a list");
+            res.put("error", INVALID_CUSTOM_PERMISSIONS_MESSAGE);
+            call.resolve(res);
+            return;
         }
 
         String startIntent = call.getString("startIntent");
+
+        if (!requireTerra(call, res)) {
+            return;
+        }
 
         this.terra.initConnection(
             Objects.requireNonNull(parseConnection(connection)),
@@ -223,6 +271,14 @@ public class TerraPlugin extends Plugin {
         if (connection == null || parseConnection(connection) == null) {
             res.put("success", false);
             res.put("userId", null);
+            call.resolve(res);
+            return;
+        }
+
+        if (this.terra == null) {
+            res.put("success", false);
+            res.put("userId", JSONObject.NULL);
+            res.put("error", NOT_INITIALISED_MESSAGE);
             call.resolve(res);
             return;
         }
@@ -259,6 +315,10 @@ public class TerraPlugin extends Plugin {
         }
 
         Instant endDate = call.getString("endDate") == null ? startDate.plus(1, ChronoUnit.DAYS) : Instant.parse(call.getString("endDate"));
+
+        if (!requireTerra(call, res)) {
+            return;
+        }
 
         this.terra.getBody(
             Objects.requireNonNull(parseConnection(connection)),
@@ -302,6 +362,10 @@ public class TerraPlugin extends Plugin {
 
         Instant endDate = call.getString("endDate") == null ? startDate.plus(1, ChronoUnit.DAYS) : Instant.parse(call.getString("endDate"));
 
+        if (!requireTerra(call, res)) {
+            return;
+        }
+
         this.terra.getActivity(
             Objects.requireNonNull(parseConnection(connection)),
             Date.from(startDate),
@@ -343,6 +407,10 @@ public class TerraPlugin extends Plugin {
         }
 
         Instant endDate = call.getString("endDate") == null ? startDate.plus(1, ChronoUnit.DAYS) : Instant.parse(call.getString("endDate"));
+
+        if (!requireTerra(call, res)) {
+            return;
+        }
 
         this.terra.getDaily(
             Objects.requireNonNull(parseConnection(connection)),
@@ -386,6 +454,10 @@ public class TerraPlugin extends Plugin {
 
         Instant endDate = call.getString("endDate") == null ? startDate.plus(1, ChronoUnit.DAYS) : Instant.parse(call.getString("endDate"));
 
+        if (!requireTerra(call, res)) {
+            return;
+        }
+
         this.terra.getNutrition(
             Objects.requireNonNull(parseConnection(connection)),
             Date.from(startDate),
@@ -428,6 +500,10 @@ public class TerraPlugin extends Plugin {
 
         Instant endDate = call.getString("endDate") == null ? startDate.plus(1, ChronoUnit.DAYS) : Instant.parse(call.getString("endDate"));
 
+        if (!requireTerra(call, res)) {
+            return;
+        }
+
         this.terra.getSleep(
             Objects.requireNonNull(parseConnection(connection)),
             Date.from(startDate),
@@ -454,6 +530,14 @@ public class TerraPlugin extends Plugin {
 
     @PluginMethod
     public void readGlucoseData(PluginCall call) {
+        if (this.terra == null) {
+            JSObject res = new JSObject();
+            res.put("success", false);
+            res.put("data", JSONObject.NULL);
+            res.put("error", NOT_INITIALISED_MESSAGE);
+            call.resolve(res);
+            return;
+        }
         this.terra.readGlucoseData((details) -> {
             JSObject res = new JSObject();
             call.resolve(res.put("data", gson.toJson(details)));

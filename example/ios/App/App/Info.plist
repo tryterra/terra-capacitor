@@ -29,9 +29,9 @@
     <key>NSHealthClinicalHealthRecordsShareUsageDescription</key>
     <string>Want to access Health Data</string>
     <key>NSHealthShareUsageDescription</key>
-    <string>Privacy - Health Records Usage Description</string>
+    <string>This example reads your Health data and sends it to Terra.</string>
     <key>NSHealthUpdateUsageDescription</key>
-    <string>Privacy - Health Records Usage Description</string>
+    <string>This example can write Health data through Terra.</string>
     <key>UIBackgroundModes</key>
     <array>
       <string>fetch</string>

@@ -2,6 +2,9 @@ import Foundation
 import TerraiOS
 
 enum TerraMappings {
+    static let notInitialisedMessage = "Terra is not initialised. Call initTerra first"
+    static let invalidCustomPermissionsMessage = "Invalid customPermissions object. This must be a list of strings"
+
     static func connection(_ name: String?) -> Connections? {
         switch name {
         case "APPLE_HEALTH":
@@ -58,6 +61,19 @@ enum TerraMappings {
 
     static func customPermissions(_ names: [String]) -> Set<CustomPermissions> {
         Set(names.compactMap { customPermissionsByName[$0] })
+    }
+
+    /// Maps the raw customPermissions option. Missing or null means no custom permissions.
+    /// Returns nil when the value is not a list of strings.
+    static func customPermissions(raw: Any?) -> Set<CustomPermissions>? {
+        switch raw {
+        case .none, is NSNull:
+            return []
+        case let names as [String]:
+            return customPermissions(names)
+        default:
+            return nil
+        }
     }
 
     // swiftlint:disable:next cyclomatic_complexity
