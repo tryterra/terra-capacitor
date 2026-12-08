@@ -23,9 +23,9 @@ jobs:
           registry-url: https://registry.npmjs.org/
           node-version: '22'
 
-      # Trusted publishing needs npm 11.5.1 or newer.
-      - name: npm with trusted publishing
-        run: npm install -g npm@11.6.2 && npm --version
+      # Staged publishing (npm stage publish) needs a newer npm than trusted publishing alone.
+      - name: npm with staged publishing
+        run: npm install -g npm@11.21.3 && npm --version
 
       - name: Ensure release is from main
         run: |
@@ -83,9 +83,18 @@ jobs:
         if: env.PUBLISHED == 'false'
         run: npm run build
 
-      - name: Publish to npm
+      # The trusted publisher may only stage. A maintainer approves the version on npmjs.com with 2FA
+      # before it goes live.
+      - name: Stage on npm
         if: env.PUBLISHED == 'false'
-        run: npm publish --access public --tag "$NPM_TAG"
+        run: |
+          npm stage publish --access public --tag "$NPM_TAG"
+          {
+            echo "### terra-capacitor@$VERSION is staged on npm"
+            echo
+            echo "A maintainer must approve it before it is installable:"
+            echo "https://www.npmjs.com/package/terra-capacitor (or \`npm stage list terra-capacitor\` then \`npm stage approve <id>\`)."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tag and create GitHub release
         run: gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes --prerelease="$PRERELEASE"
